@@ -1,16 +1,19 @@
 package com.nimblix.SchoolPEPProject.ServiceImpl;
+
 import com.nimblix.SchoolPEPProject.Constants.SchoolConstants;
 import com.nimblix.SchoolPEPProject.Model.Student;
 import com.nimblix.SchoolPEPProject.Repository.StudentRepository;
+import com.nimblix.SchoolPEPProject.Repository.specification.StudentSpecification;
 import com.nimblix.SchoolPEPProject.Request.StudentRegistrationRequest;
 import com.nimblix.SchoolPEPProject.Service.StudentService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -19,108 +22,79 @@ public class StudentServiceImpl implements StudentService {
     private final PasswordEncoder passwordEncoder;
     private final StudentRepository studentRepository;
 
-    public ResponseEntity<?> registerStudent(StudentRegistrationRequest request) {
+    @Override
+    public Student registerStudent(StudentRegistrationRequest request) {
 
-        // Validate password match
-        if (!request.getPassword().equals(request.getReEnterPassword())) {
-            return ResponseEntity.badRequest().body("Password and Re-Enter Password do not match!");
-        }
+        validatePasswords(request);
 
-        // Encode password
-        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        Student student = Student.builder()
+                .fullName(request.getFullName())
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .schoolId(request.getSchoolId())
+                .status(SchoolConstants.ACTIVE)
+                .build();
 
-        // Create and save student
-        Student student = new Student();
-        student.setFullName(request.getFullName());
-        student.setEmail(request.getEmail());
-        student.setPassword(encodedPassword);
-        student.setSchoolId(request.getSchoolId());
-        student.setStatus(SchoolConstants.ACTIVE);
-
-        studentRepository.save(student);
-
-        return ResponseEntity.ok("Registration Successful");
+        return studentRepository.save(student);
     }
-
 
     @Override
     public Student getStudentListByStudentId(Integer studentId) {
-        return studentRepository.findById(studentId).orElse(null);
+        return studentRepository.findById(studentId)
+                .orElseThrow(() ->
+                        new RuntimeException("Student not found with ID: " + studentId));
     }
 
     @Override
-    public void updateStudentDetails(Integer studentId, StudentRegistrationRequest request) {
+    public void updateStudentDetails(
+            Integer studentId,
+            StudentRegistrationRequest request) {
 
-        Student existingStudent = studentRepository.findById(studentId)
-                .orElseThrow(() -> new RuntimeException("Student not found with ID: " + studentId));
+        Student student = getStudentListByStudentId(studentId);
 
-        if (request.getFullName() != null) {
-            existingStudent.setFullName(request.getFullName());
+        Optional.ofNullable(request.getFullName())
+                .filter(StringUtils::hasText)
+                .ifPresent(student::setFullName);
+
+        Optional.ofNullable(request.getEmail())
+                .filter(StringUtils::hasText)
+                .ifPresent(student::setEmail);
+
+        if (StringUtils.hasText(request.getPassword())) {
+            validatePasswords(request);
+            student.setPassword(
+                    passwordEncoder.encode(request.getPassword())
+            );
         }
 
-        if (request.getEmail() != null) {
-            existingStudent.setEmail(request.getEmail());
-        }
+        Optional.ofNullable(request.getSchoolId())
+                .ifPresent(student::setSchoolId);
 
-        if (request.getPassword() != null && !request.getPassword().isEmpty()) {
-
-            if (!request.getPassword().equals(request.getReEnterPassword())) {
-                throw new RuntimeException("Password and Re-Enter Password do not match!");
-            }
-
-            String encodedPassword = passwordEncoder.encode(request.getPassword());
-            existingStudent.setPassword(encodedPassword);
-        }
-
-        if (request.getSchoolId() != null) {
-            existingStudent.setSchoolId(request.getSchoolId());
-        }
-
-        studentRepository.save(existingStudent);
+        studentRepository.save(student);
     }
-
 
     @Override
     public void deleteStudent(Integer studentId) {
-
-        Student student = studentRepository.findById(studentId)
-                .orElseThrow(() -> new RuntimeException("Student not found with ID: " + studentId));
-
-        studentRepository.delete(student);
+        studentRepository.delete(getStudentListByStudentId(studentId));
     }
+
     @Override
     public Page<Student> getStudents(
             String name,
             String studentClass,
-            Pageable pageable
-    ) {
-        String status = SchoolConstants.ACTIVE;
+            Pageable pageable) {
 
-        boolean hasName = StringUtils.hasText(name);
-        boolean hasClass = StringUtils.hasText(studentClass);
-
-        if (hasName && hasClass) {
-            return studentRepository
-                    .findByFullNameContainingIgnoreCaseAndStudentClassAndStatus(
-                            name, studentClass, status, pageable
-                    );
-        }
-
-        if (hasName) {
-            return studentRepository
-                    .findByFullNameContainingIgnoreCaseAndStatus(
-                            name, status, pageable
-                    );
-        }
-
-        if (hasClass) {
-            return studentRepository
-                    .findByStudentClassAndStatus(
-                            studentClass, status, pageable
-                    );
-        }
-
-        return studentRepository.findByStatus(status, pageable);
+        return studentRepository.findAll(
+                StudentSpecification.filter(name, studentClass),
+                pageable
+        );
     }
 
+    /* ================= PRIVATE HELPERS ================= */
+
+    private void validatePasswords(StudentRegistrationRequest request) {
+        if (!request.getPassword().equals(request.getReEnterPassword())) {
+            throw new IllegalArgumentException("Password and Re-Enter Password do not match!");
+        }
+    }
 }
