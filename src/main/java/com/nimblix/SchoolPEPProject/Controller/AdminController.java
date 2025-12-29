@@ -4,6 +4,7 @@ import com.nimblix.SchoolPEPProject.Model.Student;
 import com.nimblix.SchoolPEPProject.Request.StudentRegistrationRequest;
 import com.nimblix.SchoolPEPProject.Response.AdminStudentListResponse;
 import com.nimblix.SchoolPEPProject.Service.AdminService;
+import com.nimblix.SchoolPEPProject.Response.AdminStudentResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,11 +23,13 @@ public class AdminController {
      * Admin creates a student
      */
     @PostMapping
-    public ResponseEntity<Void> createStudent(
+    public ResponseEntity<AdminStudentResponse> createStudent(
             @RequestBody StudentRegistrationRequest request) {
-        adminService.createStudent(request);
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+
+        AdminStudentResponse response = adminService.createStudent(request);
+        return ResponseEntity.ok(response);
     }
+
 
     /**
      * Admin gets paginated list of students with optional filters

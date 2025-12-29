@@ -11,4 +11,6 @@ public class AuthStudentResponse {
     private String email;
     private String role;
     private String token;
+
 }
+

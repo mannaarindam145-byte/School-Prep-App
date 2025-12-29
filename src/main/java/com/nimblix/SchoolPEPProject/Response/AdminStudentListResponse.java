@@ -12,3 +12,4 @@ public record AdminStudentListResponse(
         String transportMode,
         String busNumber
 ) {}
+

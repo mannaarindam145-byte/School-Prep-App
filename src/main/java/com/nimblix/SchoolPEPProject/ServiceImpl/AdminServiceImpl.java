@@ -7,6 +7,8 @@ import com.nimblix.SchoolPEPProject.Repository.specification.StudentSpecificatio
 import com.nimblix.SchoolPEPProject.Request.StudentRegistrationRequest;
 import com.nimblix.SchoolPEPProject.Response.AdminStudentListResponse;
 import com.nimblix.SchoolPEPProject.Service.AdminService;
+import com.nimblix.SchoolPEPProject.Response.AdminStudentResponse;
+
 
 import org.springframework.util.StringUtils;
 import lombok.RequiredArgsConstructor;
@@ -24,21 +26,45 @@ public class AdminServiceImpl implements AdminService {
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
 
-    @Override
-    public void createStudent(StudentRegistrationRequest request) {
+//    @Override
+//    public void createStudent(StudentRegistrationRequest request) {
+//
+//        validatePasswords(request);
+//
+//        Student student = Student.builder()
+//                .fullName(request.getFullName())
+//                .email(request.getEmail())
+//                .password(passwordEncoder.encode(request.getPassword()))
+//                .schoolId(request.getSchoolId())
+//                .status(SchoolConstants.ACTIVE)
+//                .build();
+//
+//        studentRepository.save(student);
+//    }
+@Override
+public AdminStudentResponse createStudent(StudentRegistrationRequest request) {
 
-        validatePasswords(request);
+    validatePasswords(request);
 
-        Student student = Student.builder()
-                .fullName(request.getFullName())
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .schoolId(request.getSchoolId())
-                .status(SchoolConstants.ACTIVE)
-                .build();
+    Student student = Student.builder()
+            .fullName(request.getFullName())
+            .email(request.getEmail())
+            .password(passwordEncoder.encode(request.getPassword()))
+            .schoolId(request.getSchoolId())
+            .status(SchoolConstants.ACTIVE)
+            .build();
 
-        studentRepository.save(student);
-    }
+    Student savedStudent = studentRepository.save(student);
+
+    return new AdminStudentResponse(
+            savedStudent.getId(),
+            savedStudent.getFullName(),
+            savedStudent.getEmail(),
+            savedStudent.getSchoolId(),
+            savedStudent.getStatus()
+    );
+}
+
 
     @Override
     public Page<AdminStudentListResponse> getStudents(
